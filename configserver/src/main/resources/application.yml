@@ -8,5 +8,7 @@ spring:
       server:
         native:
           search-locations: classpath:/config
+encrypt:
+  key: "1qaz@WSX"
 server:
   port: 8071
