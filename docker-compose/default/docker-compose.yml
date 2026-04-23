@@ -1,28 +1,26 @@
 services:
-
-  rabbit:
-    image: rabbitmq:4-management
-    hostname: rabbitmq
+  accountsdb:
+    image: mysql
+    container_name: accountsdb
     ports:
-      - "5672:5672"
-      - "15672:15672"
+      - "3306:3306"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "check_port_connectivity"]
-      interval: 10s
-      timeout: 5s
+      test: ["CMD","mysqladmin","ping","-h","localhost"]
+      timeout: 10s
       retries: 10
-      start_period: 5s
+      start_period: 10s
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: accountsdb
     networks:
       - eazybank
 
+
   configserver:
-    image: wenyang620/configserver:s6
+    image: wenyang620/configserver:s7
     container_name: configserver-ms
     ports:
       - "8071:8071"
-    depends_on:
-      rabbit:
-        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8071/actuator/health/readiness | grep UP"]
       interval: 10s
@@ -35,32 +33,38 @@ services:
           - configserver
 
   accounts:
-    image: wenyang620/accounts:s6
+    image: wenyang620/accounts:s7
     container_name: accounts-ms
     ports:
       - "8080:8080"
     depends_on:
       configserver:
         condition: service_healthy
+      accountsdb:
+        condition: service_healthy
     environment:
       SPRING_APPLICATION_NAME: accounts
       SPRING_CONFIG_IMPORT: "configserver:http://configserver:8071/"
       SPRING_PROFILES_ACTIVE: default
+      SPRING_DATASOURCE_URL: "jdbc:mysql://accountsdb:3306/accountsdb"
     networks:
       - eazybank
 
   accounts2:
-    image: wenyang620/accounts:s6
+    image: wenyang620/accounts:s7
     container_name: accounts2-ms
     ports:
       - "8081:8080"
     depends_on:
       configserver:
         condition: service_healthy
+      accountsdb:
+        condition: service_healthy
     environment:
       SPRING_APPLICATION_NAME: accounts2
       SPRING_CONFIG_IMPORT: "configserver:http://configserver:8071/"
       SPRING_PROFILES_ACTIVE: default
+      SPRING_DATASOURCE_URL: "jdbc:mysql://accountsdb:3306/accountsdb"
     networks:
       - eazybank
 
